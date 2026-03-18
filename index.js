@@ -87,35 +87,6 @@ function formatReviewDate(date) {
   }).format(date);
 }
 
-function formatOnlyTime(date) {
-  return new Intl.DateTimeFormat("it-IT", {
-    timeZone: DISPLAY_TIMEZONE,
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(date);
-}
-
-function getDateKey(date) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: DISPLAY_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).format(date);
-}
-
-function formatFooterTime(date) {
-  const now = new Date();
-  const sameDay = getDateKey(now) === getDateKey(date);
-  const time = formatOnlyTime(date);
-
-  if (sameDay) {
-    return `Oggi alle ${time}`;
-  }
-
-  return `Inviata alle ${time}`;
-}
-
 function getPublicThumbnailUrl() {
   if (BRAND_LOGO_URL) {
     return BRAND_LOGO_URL;
@@ -317,6 +288,10 @@ client.on(Events.InteractionCreate, async interaction => {
         }
 
         const reviewDate = new Date(review.createdAt || Date.now());
+        const approverName =
+          interaction.member?.displayName ||
+          interaction.user.globalName ||
+          interaction.user.username;
 
         const publicEmbed = new EmbedBuilder()
           .setColor(0x7A0C0C)
@@ -348,9 +323,8 @@ client.on(Events.InteractionCreate, async interaction => {
             }
           )
           .setFooter({
-            text: formatFooterTime(reviewDate)
-          })
-          .setTimestamp(reviewDate);
+            text: `Approvata da ${approverName}`
+          });
 
         const thumbnailUrl = getPublicThumbnailUrl();
         if (thumbnailUrl) {
@@ -361,6 +335,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
         review.status = "approved";
         review.approvedBy = interaction.user.id;
+        review.approvedByName = approverName;
         review.approvedAt = new Date().toISOString();
         saveReviews(reviews);
 
