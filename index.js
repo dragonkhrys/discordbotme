@@ -23,6 +23,12 @@ const client = new Client({
 const configPath = path.join(__dirname, "data", "config.json");
 const reviewsPath = path.join(__dirname, "data", "reviews.json");
 
+// Se vuoi un logo fisso a destra nella recensione pubblica,
+// metti il link diretto dell'immagine nel file .env:
+// BRAND_LOGO_URL=https://tuosito.it/logo.png
+const BRAND_LOGO_URL = process.env.BRAND_LOGO_URL || null;
+const DISPLAY_TIMEZONE = "Europe/Rome";
+
 function readJson(filePath, fallback) {
   try {
     if (!fs.existsSync(filePath)) {
@@ -70,11 +76,52 @@ function starString(vote) {
   return "⭐".repeat(safeVote);
 }
 
-function formatQuote(text) {
-  return String(text || "")
-    .split("\n")
-    .map(line => `> ${line}`)
-    .join("\n");
+function formatReviewDate(date) {
+  return new Intl.DateTimeFormat("it-IT", {
+    timeZone: DISPLAY_TIMEZONE,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
+function formatOnlyTime(date) {
+  return new Intl.DateTimeFormat("it-IT", {
+    timeZone: DISPLAY_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
+function getDateKey(date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: DISPLAY_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(date);
+}
+
+function formatFooterTime(date) {
+  const now = new Date();
+  const sameDay = getDateKey(now) === getDateKey(date);
+  const time = formatOnlyTime(date);
+
+  if (sameDay) {
+    return `Oggi alle ${time}`;
+  }
+
+  return `Inviata alle ${time}`;
+}
+
+function getPublicThumbnailUrl() {
+  if (BRAND_LOGO_URL) {
+    return BRAND_LOGO_URL;
+  }
+
+  return client.user?.displayAvatarURL({ size: 256 }) || null;
 }
 
 client.once(Events.ClientReady, () => {
@@ -270,25 +317,45 @@ client.on(Events.InteractionCreate, async interaction => {
         }
 
         const reviewDate = new Date(review.createdAt || Date.now());
-        const reviewTimestamp = Math.floor(reviewDate.getTime() / 1000);
 
         const publicEmbed = new EmbedBuilder()
-          .setColor(0x8B1E1E)
+          .setColor(0x7A0C0C)
           .setAuthor({
             name: review.displayName || review.username || "Utente",
             iconURL: review.avatarURL || undefined
           })
-          .setTitle("Recensione Cliente")
-          .setDescription(formatQuote(review.reviewText))
+          .setTitle("Nuova recensione")
           .addFields(
-            { name: "Servizio", value: `\`${review.serviceName}\``, inline: true },
-            { name: "Valutazione", value: starString(review.vote), inline: true },
-            { name: "Data", value: `<t:${reviewTimestamp}:D>`, inline: true }
+            {
+              name: "Servizio",
+              value: review.serviceName || "Non specificato",
+              inline: true
+            },
+            {
+              name: "Voto",
+              value: starString(review.vote),
+              inline: true
+            },
+            {
+              name: "Data",
+              value: formatReviewDate(reviewDate),
+              inline: true
+            },
+            {
+              name: "Recensione",
+              value: review.reviewText || "Nessun testo inserito.",
+              inline: false
+            }
           )
           .setFooter({
-            text: "Dragos Nexus • Recensione approvata dallo staff"
+            text: formatFooterTime(reviewDate)
           })
           .setTimestamp(reviewDate);
+
+        const thumbnailUrl = getPublicThumbnailUrl();
+        if (thumbnailUrl) {
+          publicEmbed.setThumbnail(thumbnailUrl);
+        }
 
         await reviewChannel.send({ embeds: [publicEmbed] });
 
