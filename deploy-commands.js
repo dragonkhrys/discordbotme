@@ -1,5 +1,11 @@
 require("dotenv").config();
-const { REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require("discord.js");
+const {
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  PermissionFlagsBits,
+  ChannelType
+} = require("discord.js");
 
 const commands = [
   new SlashCommandBuilder()
@@ -28,7 +34,24 @@ const commands = [
 
   new SlashCommandBuilder()
     .setName("media-recensioni")
-    .setDescription("Mostra la media delle recensioni approvate")
+    .setDescription("Mostra la media delle recensioni approvate"),
+
+  new SlashCommandBuilder()
+    .setName("setup-serverstats")
+    .setDescription("Crea i canali statistiche del server")
+    .addChannelOption(option =>
+      option
+        .setName("categoria")
+        .setDescription("Categoria dove creare i canali statistiche")
+        .addChannelTypes(ChannelType.GuildCategory)
+        .setRequired(false)
+    )
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+
+  new SlashCommandBuilder()
+    .setName("aggiorna-serverstats")
+    .setDescription("Aggiorna manualmente i canali statistiche")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
 ].map(command => command.toJSON());
 
 const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);

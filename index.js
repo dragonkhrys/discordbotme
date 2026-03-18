@@ -13,7 +13,9 @@ const {
   TextInputBuilder,
   TextInputStyle,
   EmbedBuilder,
-  PermissionFlagsBits
+  PermissionFlagsBits,
+  ChannelType,
+  PermissionsBitField
 } = require("discord.js");
 
 const client = new Client({
@@ -23,11 +25,9 @@ const client = new Client({
 const configPath = path.join(__dirname, "data", "config.json");
 const reviewsPath = path.join(__dirname, "data", "reviews.json");
 
-// Se vuoi un logo fisso a destra nella recensione pubblica,
-// metti il link diretto dell'immagine nel file .env:
-// BRAND_LOGO_URL=https://tuosito.it/logo.png
 const BRAND_LOGO_URL = process.env.BRAND_LOGO_URL || null;
 const DISPLAY_TIMEZONE = "Europe/Rome";
+const SERVER_STATS_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
 function readJson(filePath, fallback) {
   try {
@@ -51,7 +51,14 @@ function writeJson(filePath, data) {
 function getConfig() {
   return readJson(configPath, {
     reviewChannelId: "",
-    approvalChannelId: ""
+    approvalChannelId: "",
+    serverStats: {
+      enabled: false,
+      categoryId: "",
+      totalChannelId: "",
+      onlineChannelId: "",
+      boostsChannelId: ""
+    }
   });
 }
 
@@ -95,15 +102,73 @@ function getPublicThumbnailUrl() {
   return client.user?.displayAvatarURL({ size: 256 }) || null;
 }
 
-client.once(Events.ClientReady, () => {
+async function safeSetChannelName(channel, newName) {
+  if (!channel) return;
+  if (channel.name === newName) return;
+
+  try {
+    await channel.setName(newName);
+  } catch (error) {
+    console.error(`Errore rinomina canale ${channel.id}:`, error);
+  }
+}
+
+async function updateServerStats(guild) {
+  const config = getConfig();
+
+  if (!config.serverStats?.enabled) {
+    return;
+  }
+
+  const {
+    totalChannelId,
+    onlineChannelId,
+    boostsChannelId
+  } = config.serverStats;
+
+  if (!totalChannelId || !onlineChannelId || !boostsChannelId) {
+    return;
+  }
+
+  const freshGuild = await guild.fetch().catch(() => null);
+  if (!freshGuild) return;
+
+  const totalMembers = freshGuild.memberCount ?? 0;
+  const onlineMembers = freshGuild.approximatePresenceCount ?? 0;
+  const boosts = freshGuild.premiumSubscriptionCount ?? 0;
+
+  const totalChannel = await guild.channels.fetch(totalChannelId).catch(() => null);
+  const onlineChannel = await guild.channels.fetch(onlineChannelId).catch(() => null);
+  const boostsChannel = await guild.channels.fetch(boostsChannelId).catch(() => null);
+
+  await safeSetChannelName(totalChannel, `👥 Membri Totali: ${totalMembers}`);
+  await safeSetChannelName(onlineChannel, `🟢 Membri Online: ${onlineMembers}`);
+  await safeSetChannelName(boostsChannel, `🚀 Boost: ${boosts}`);
+}
+
+async function startServerStatsLoop() {
+  for (const guild of client.guilds.cache.values()) {
+    await updateServerStats(guild).catch(error => {
+      console.error("Errore aggiornamento iniziale server stats:", error);
+    });
+  }
+
+  setInterval(async () => {
+    for (const guild of client.guilds.cache.values()) {
+      await updateServerStats(guild).catch(error => {
+        console.error("Errore aggiornamento periodico server stats:", error);
+      });
+    }
+  }, SERVER_STATS_UPDATE_INTERVAL_MS);
+}
+
+client.once(Events.ClientReady, async () => {
   console.log(`Bot online come ${client.user.tag}`);
+  await startServerStatsLoop();
 });
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    // =========================
-    // Slash commands
-    // =========================
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "setup-recensioni") {
         if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
@@ -201,11 +266,96 @@ client.on(Events.InteractionCreate, async interaction => {
           content: `Media recensioni: **${average}/5** su **${reviews.length}** recensioni approvate.`
         });
       }
+
+      if (interaction.commandName === "setup-serverstats") {
+        if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+          return interaction.reply({
+            content: "Non hai i permessi per usare questo comando.",
+            ephemeral: true
+          });
+        }
+
+        const me = await interaction.guild.members.fetchMe().catch(() => null);
+        if (!me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
+          return interaction.reply({
+            content: "Mi serve il permesso **Gestisci canali** per creare e aggiornare le statistiche.",
+            ephemeral: true
+          });
+        }
+
+        const selectedCategory = interaction.options.getChannel("categoria");
+        const parentId = selectedCategory?.id ?? null;
+
+        const denyConnectOverwrite = {
+          id: interaction.guild.roles.everyone.id,
+          deny: [
+            PermissionsBitField.Flags.Connect,
+            PermissionsBitField.Flags.Speak,
+            PermissionsBitField.Flags.Stream,
+            PermissionsBitField.Flags.UseVAD
+          ]
+        };
+
+        const totalChannel = await interaction.guild.channels.create({
+          name: "👥 Membri Totali: 0",
+          type: ChannelType.GuildVoice,
+          parent: parentId,
+          permissionOverwrites: [denyConnectOverwrite]
+        });
+
+        const onlineChannel = await interaction.guild.channels.create({
+          name: "🟢 Membri Online: 0",
+          type: ChannelType.GuildVoice,
+          parent: parentId,
+          permissionOverwrites: [denyConnectOverwrite]
+        });
+
+        const boostsChannel = await interaction.guild.channels.create({
+          name: "🚀 Boost: 0",
+          type: ChannelType.GuildVoice,
+          parent: parentId,
+          permissionOverwrites: [denyConnectOverwrite]
+        });
+
+        const config = getConfig();
+        config.serverStats = {
+          enabled: true,
+          categoryId: parentId || "",
+          totalChannelId: totalChannel.id,
+          onlineChannelId: onlineChannel.id,
+          boostsChannelId: boostsChannel.id
+        };
+        saveConfig(config);
+
+        await updateServerStats(interaction.guild);
+
+        return interaction.reply({
+          content:
+            "Server Stats configurate correttamente.\n" +
+            `Totali: <#${totalChannel.id}>\n` +
+            `Online: <#${onlineChannel.id}>\n` +
+            `Boost: <#${boostsChannel.id}>`,
+          ephemeral: true
+        });
+      }
+
+      if (interaction.commandName === "aggiorna-serverstats") {
+        if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+          return interaction.reply({
+            content: "Non hai i permessi per usare questo comando.",
+            ephemeral: true
+          });
+        }
+
+        await updateServerStats(interaction.guild);
+
+        return interaction.reply({
+          content: "Server Stats aggiornate.",
+          ephemeral: true
+        });
+      }
     }
 
-    // =========================
-    // Button -> apertura modale
-    // =========================
     if (interaction.isButton()) {
       if (interaction.customId === "open_review_modal") {
         const modal = new ModalBuilder()
@@ -245,9 +395,6 @@ client.on(Events.InteractionCreate, async interaction => {
         return interaction.showModal(modal);
       }
 
-      // =========================
-      // Approva recensione
-      // =========================
       if (interaction.customId.startsWith("approve_review_")) {
         if (
           !interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages) &&
@@ -349,9 +496,6 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       }
 
-      // =========================
-      // Rifiuta recensione
-      // =========================
       if (interaction.customId.startsWith("reject_review_")) {
         if (
           !interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages) &&
@@ -397,9 +541,6 @@ client.on(Events.InteractionCreate, async interaction => {
       }
     }
 
-    // =========================
-    // Submit modale recensione
-    // =========================
     if (interaction.isModalSubmit()) {
       if (interaction.customId === "submit_review_modal") {
         const config = getConfig();
