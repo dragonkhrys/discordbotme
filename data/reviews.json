@@ -1,0 +1,80 @@
+[
+  {
+    "id": "rev_1773841185415_1715",
+    "userId": "888352856887939082",
+    "username": "dragon_nnf79",
+    "serviceName": "Server Discord",
+    "vote": 4,
+    "reviewText": "Prova test",
+    "status": "approved",
+    "createdAt": "2026-03-18T13:39:45.415Z",
+    "approvedBy": "888352856887939082",
+    "approvedAt": "2026-03-18T13:40:05.722Z"
+  },
+  {
+    "id": "rev_1773841349770_81880",
+    "userId": "888352856887939082",
+    "username": "dragon_nnf79",
+    "serviceName": "prova",
+    "vote": 5,
+    "reviewText": "prova",
+    "status": "approved",
+    "createdAt": "2026-03-18T13:42:29.770Z",
+    "approvedBy": "888352856887939082",
+    "approvedAt": "2026-03-18T13:42:42.694Z"
+  },
+  {
+    "id": "rev_1773841967624_88225",
+    "userId": "924029929476223028",
+    "username": "mttcnv",
+    "serviceName": "ciao",
+    "vote": 5,
+    "reviewText": "ciao",
+    "status": "approved",
+    "createdAt": "2026-03-18T13:52:47.624Z",
+    "approvedBy": "888352856887939082",
+    "approvedAt": "2026-03-18T13:53:01.836Z"
+  },
+  {
+    "id": "rev_1773843434918_46150",
+    "userId": "888352856887939082",
+    "username": "dragon_nnf79",
+    "displayName": "𝖉𝖗𝖆𝖌𝖔𝖓_𝖓𝖞𝖐79 🐉",
+    "avatarURL": "https://cdn.discordapp.com/avatars/888352856887939082/b8dbe15e5532aaf9d4d692b107d6c75a.webp?size=256",
+    "serviceName": "sito web",
+    "vote": 5,
+    "reviewText": "prova",
+    "status": "approved",
+    "createdAt": "2026-03-18T14:17:14.919Z",
+    "approvedBy": "888352856887939082",
+    "approvedAt": "2026-03-18T14:17:20.514Z"
+  },
+  {
+    "id": "rev_1773844215173_98681",
+    "userId": "888352856887939082",
+    "username": "dragon_nnf79",
+    "displayName": "𝖉𝖗𝖆𝖌𝖔𝖓_𝖓𝖞𝖐79 🐉",
+    "avatarURL": "https://cdn.discordapp.com/avatars/888352856887939082/b8dbe15e5532aaf9d4d692b107d6c75a.webp?size=256",
+    "serviceName": "Sito",
+    "vote": 5,
+    "reviewText": "Prova1",
+    "status": "approved",
+    "createdAt": "2026-03-18T14:30:15.174Z",
+    "approvedBy": "888352856887939082",
+    "approvedAt": "2026-03-18T14:30:22.377Z"
+  },
+  {
+    "id": "rev_1773844553957_56893",
+    "userId": "888352856887939082",
+    "username": "dragon_nnf79",
+    "displayName": "𝖉𝖗𝖆𝖌𝖔𝖓_𝖓𝖞𝖐79 🐉",
+    "avatarURL": "https://cdn.discordapp.com/avatars/888352856887939082/b8dbe15e5532aaf9d4d692b107d6c75a.webp?size=256",
+    "serviceName": "Configurazione Discord",
+    "vote": 4,
+    "reviewText": "Team molto presente e cordiale",
+    "status": "rejected",
+    "createdAt": "2026-03-18T14:35:53.957Z",
+    "rejectedBy": "888352856887939082",
+    "rejectedAt": "2026-03-18T14:35:59.540Z"
+  }
+]
